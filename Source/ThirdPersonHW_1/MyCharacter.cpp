@@ -2,10 +2,15 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
+#include "InputAction.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/Controller.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Perception/AISense_Hearing.h"
+#include "UObject/ConstructorHelpers.h"
 
 AMyCharacter::AMyCharacter()
 {
@@ -25,6 +30,37 @@ AMyCharacter::AMyCharacter()
 	Stamina = MaxStamina;
 	StaminaDrainRate = 20.f;
 	StaminaRegenRate = 10.f;
+
+	// Факел, меш крепим к сокету TorchSocket на правой руке
+	TorchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TorchMesh"));
+	TorchMesh->SetupAttachment(GetMesh(), TEXT("TorchSocket"));
+	TorchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TorchMesh->SetRelativeScale3D(FVector(0.08f, 0.08f, 0.5f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMeshObj(TEXT("/Game/LevelPrototyping/Meshes/SM_Cube.SM_Cube"));
+	if (CubeMeshObj.Succeeded())
+	{
+		TorchMesh->SetStaticMesh(CubeMeshObj.Object);
+	}
+
+	// Источник света факела, крепим к тому же сокету
+	TorchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TorchLight"));
+	TorchLight->SetupAttachment(GetMesh(), TEXT("TorchSocket"));
+	TorchLight->SetRelativeLocation(FVector(0.f, 0.f, 30.f));
+	TorchLight->Intensity = 4000.f;
+	TorchLight->AttenuationRadius = 1200.f;
+	TorchLight->bUseTemperature = true;
+	TorchLight->Temperature = 2200.f;
+	TorchLight->CastShadows = false;
+	TorchLight->SetVisibility(false);
+
+	bIsTorchOn = false;
+
+	// Действие ввода факела берем из ассета IA_Torch
+	static ConstructorHelpers::FObjectFinder<UInputAction> TorchActionObj(TEXT("/Game/Input/Actions/IA_Torch.IA_Torch"));
+	if (TorchActionObj.Succeeded())
+	{
+		TorchAction = TorchActionObj.Object;
+	}
 }
 
 void AMyCharacter::BeginPlay()
@@ -93,6 +129,8 @@ void AMyCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		}
 		if (InteractAction)
 			EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &AMyCharacter::Interact);
+		if (TorchAction)
+			EnhancedInput->BindAction(TorchAction, ETriggerEvent::Started, this, &AMyCharacter::ToggleTorch);
 		if (JumpAction)
 		{
 			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
@@ -145,4 +183,18 @@ void AMyCharacter::StopSprint(const FInputActionValue& Value)
 void AMyCharacter::Interact(const FInputActionValue& Value)
 {
 	OnInteract.Broadcast();
+}
+
+void AMyCharacter::ToggleTorch()
+{
+	bIsTorchOn = !bIsTorchOn;
+	if (TorchLight)
+	{
+		TorchLight->SetVisibility(bIsTorchOn);
+	}
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Yellow,
+			bIsTorchOn ? TEXT("Torch: ON") : TEXT("Torch: OFF"));
+	}
 }

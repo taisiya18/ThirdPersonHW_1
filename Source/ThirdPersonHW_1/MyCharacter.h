@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "InputActionValue.h"
@@ -28,6 +28,8 @@ public:
 	class UInputAction* InteractAction;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	class UInputAction* JumpAction;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	class UInputAction* TorchAction;
 
 	UPROPERTY(BlueprintAssignable, Category = "Interaction")
 	FOnInteract OnInteract;
@@ -44,12 +46,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stamina")
 	float StaminaRegenRate;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Torch")
+	class UStaticMeshComponent* TorchMesh;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Torch")
+	class UPointLightComponent* TorchLight;
+	UPROPERTY(BlueprintReadOnly, Category = "Torch")
+	bool bIsTorchOn;
+
 private:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void StartSprint(const FInputActionValue& Value);
 	void StopSprint(const FInputActionValue& Value);
 	void Interact(const FInputActionValue& Value);
+	void ToggleTorch();
 	float DefaultWalkSpeed;
 	float SprintSpeed;
 };
