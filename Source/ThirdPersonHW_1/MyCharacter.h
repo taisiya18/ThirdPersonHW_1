@@ -53,6 +53,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Torch")
 	bool bIsTorchOn;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Torch")
+	float TorchFuel;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Torch")
+	float MaxTorchFuel;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Torch")
+	float TorchFuelDrainRate;
+
+	// Пополнение запаса факела, вызывается источником огня через делегат
+	UFUNCTION(BlueprintCallable, Category = "Torch")
+	void RefillTorch(float Amount);
+
 private:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
@@ -62,4 +73,6 @@ private:
 	void ToggleTorch();
 	float DefaultWalkSpeed;
 	float SprintSpeed;
+	float TorchBaseIntensity;
+	float TorchBaseRadius;
 };

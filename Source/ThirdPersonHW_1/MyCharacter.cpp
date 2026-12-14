@@ -31,6 +31,9 @@ AMyCharacter::AMyCharacter()
 	StaminaDrainRate = 20.f;
 	StaminaRegenRate = 10.f;
 
+	TorchBaseIntensity = 4000.f;
+	TorchBaseRadius = 1200.f;
+
 	// Факел, меш крепим к сокету TorchSocket на правой руке
 	TorchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TorchMesh"));
 	TorchMesh->SetupAttachment(GetMesh(), TEXT("TorchSocket"));
@@ -46,14 +49,19 @@ AMyCharacter::AMyCharacter()
 	TorchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TorchLight"));
 	TorchLight->SetupAttachment(GetMesh(), TEXT("TorchSocket"));
 	TorchLight->SetRelativeLocation(FVector(0.f, 0.f, 30.f));
-	TorchLight->Intensity = 4000.f;
-	TorchLight->AttenuationRadius = 1200.f;
+	TorchLight->Intensity = TorchBaseIntensity;
+	TorchLight->AttenuationRadius = TorchBaseRadius;
 	TorchLight->bUseTemperature = true;
 	TorchLight->Temperature = 2200.f;
 	TorchLight->CastShadows = false;
 	TorchLight->SetVisibility(false);
 
 	bIsTorchOn = false;
+
+	// Запас горения факела
+	MaxTorchFuel = 100.f;
+	TorchFuel = MaxTorchFuel;
+	TorchFuelDrainRate = 10.f;
 
 	// Действие ввода факела берем из ассета IA_Torch
 	static ConstructorHelpers::FObjectFinder<UInputAction> TorchActionObj(TEXT("/Game/Input/Actions/IA_Torch.IA_Torch"));
@@ -66,6 +74,7 @@ AMyCharacter::AMyCharacter()
 void AMyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	TorchFuel = MaxTorchFuel;
 	if (GetCharacterMovement())
 	{
 		GetCharacterMovement()->MaxWalkSpeed = DefaultWalkSpeed;
@@ -106,10 +115,32 @@ void AMyCharacter::Tick(float DeltaTime)
 				Stamina = MaxStamina;
 		}
 	}
+
+	// Факел горит, тратит запас и по мере расхода слабеет
+	if (bIsTorchOn)
+	{
+		TorchFuel -= TorchFuelDrainRate * DeltaTime;
+		if (TorchFuel <= 0.f)
+		{
+			TorchFuel = 0.f;
+			bIsTorchOn = false;
+			if (TorchLight)
+				TorchLight->SetVisibility(false);
+		}
+		else if (TorchLight)
+		{
+			const float FuelRatio = TorchFuel / MaxTorchFuel;
+			TorchLight->SetIntensity(TorchBaseIntensity * FuelRatio);
+			TorchLight->SetAttenuationRadius(TorchBaseRadius * (0.4f + 0.6f * FuelRatio));
+		}
+	}
+
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 0.f, FColor::Green,
 			FString::Printf(TEXT("Stamina: %.0f / %.0f"), Stamina, MaxStamina));
+		GEngine->AddOnScreenDebugMessage(-1, 0.f, FColor::Orange,
+			FString::Printf(TEXT("Torch Fuel: %.0f / %.0f"), TorchFuel, MaxTorchFuel));
 	}
 }
 
@@ -187,14 +218,37 @@ void AMyCharacter::Interact(const FInputActionValue& Value)
 
 void AMyCharacter::ToggleTorch()
 {
+	// Без запаса факел не зажечь
+	if (!bIsTorchOn && TorchFuel <= 0.f)
+	{
+		if (GEngine)
+			GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Red, TEXT("Torch is out of fuel"));
+		return;
+	}
+
 	bIsTorchOn = !bIsTorchOn;
 	if (TorchLight)
 	{
+		if (bIsTorchOn)
+		{
+			const float FuelRatio = TorchFuel / MaxTorchFuel;
+			TorchLight->SetIntensity(TorchBaseIntensity * FuelRatio);
+			TorchLight->SetAttenuationRadius(TorchBaseRadius * (0.4f + 0.6f * FuelRatio));
+		}
 		TorchLight->SetVisibility(bIsTorchOn);
 	}
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(-1, 1.5f, FColor::Yellow,
 			bIsTorchOn ? TEXT("Torch: ON") : TEXT("Torch: OFF"));
+	}
+}
+
+void AMyCharacter::RefillTorch(float Amount)
+{
+	TorchFuel += Amount;
+	if (TorchFuel > MaxTorchFuel)
+	{
+		TorchFuel = MaxTorchFuel;
 	}
 }
